@@ -1,0 +1,131 @@
+import javax.swing.*;
+import com.jogamp.opengl.*;
+import com.jogamp.opengl.awt.GLCanvas;
+
+public class Sierpinski extends JFrame implements GLEventListener {
+
+	private GLCanvas myCanvas;
+
+	// How many times to split the triangle; each level triples the point count.
+	private static final int DEPTH = 10;
+
+	// Flat list of x,y pairs for every point in the gasket.
+	private float[] points;
+	private int pointCount = 0;
+
+	// ID of the compiled shader program (vertex + fragment).
+	private int renderingProgram;
+
+	public Sierpinski() {
+		setTitle("Sierpinski Gasket");
+		setSize(600, 600);
+		setLocation(200, 200);
+		myCanvas = new GLCanvas();
+		myCanvas.addGLEventListener(this);
+		this.add(myCanvas);
+		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+		setVisible(true);
+	}
+
+	// Runs once when OpenGL is ready: build the points and the shaders.
+	public void init(GLAutoDrawable drawable) {
+		GL4 gl = (GL4) GLContext.getCurrentGL();
+
+		// Each point needs 2 floats (x, y); there are 3^DEPTH points.
+		points = new float[2 * (int) Math.pow(3, DEPTH)];
+		// Corners of the big triangle, in OpenGL screen coordinates (-1 to 1).
+		subdivide(-0.9f, -0.9f, 0.9f, -0.9f, 0.0f, 0.9f, DEPTH);
+		System.out.println("Points generated: " + pointCount);
+
+		renderingProgram = createShaderProgram(gl);
+	}
+
+	// Splits a triangle into three smaller corner triangles, skipping the middle hole.
+	private void subdivide(float ax, float ay, float bx, float by, float cx, float cy, int depth) {
+		if (depth == 0) {
+			// Smallest triangle reached: store its center as one point.
+			points[2 * pointCount] = (ax + bx + cx) / 3.0f;
+			points[2 * pointCount + 1] = (ay + by + cy) / 3.0f;
+			pointCount++;
+			return;
+		}
+		// Midpoints of each side of the triangle.
+		float abx = (ax + bx) / 2.0f, aby = (ay + by) / 2.0f;
+		float bcx = (bx + cx) / 2.0f, bcy = (by + cy) / 2.0f;
+		float acx = (ax + cx) / 2.0f, acy = (ay + cy) / 2.0f;
+		// Recurse into the three corner triangles only.
+		subdivide(ax, ay, abx, aby, acx, acy, depth - 1);
+		subdivide(abx, aby, bx, by, bcx, bcy, depth - 1);
+		subdivide(acx, acy, bcx, bcy, cx, cy, depth - 1);
+	}
+
+	// Compiles both shaders and links them into one program.
+	private int createShaderProgram(GL4 gl) {
+		// Vertex shader: passes each point's position straight through.
+		String[] vShaderSource = {
+			"#version 410\n",
+			"layout (location = 0) in vec2 position;\n",
+			"void main(void)\n",
+			"{ gl_Position = vec4(position, 0.0, 1.0); }\n"
+		};
+		// Fragment shader: outputs one solid color for every point.
+		String[] fShaderSource = {
+			"#version 410\n",
+			"out vec4 color;\n",
+			"void main(void)\n",
+			"{ color = vec4(0.2, 0.9, 0.4, 1.0); }\n"
+		};
+
+		int vShader = gl.glCreateShader(GL4.GL_VERTEX_SHADER);
+		gl.glShaderSource(vShader, vShaderSource.length, vShaderSource, null, 0);
+		gl.glCompileShader(vShader);
+		printShaderLog(gl, vShader, "vertex");
+
+		int fShader = gl.glCreateShader(GL4.GL_FRAGMENT_SHADER);
+		gl.glShaderSource(fShader, fShaderSource.length, fShaderSource, null, 0);
+		gl.glCompileShader(fShader);
+		printShaderLog(gl, fShader, "fragment");
+
+		int program = gl.glCreateProgram();
+		gl.glAttachShader(program, vShader);
+		gl.glAttachShader(program, fShader);
+		gl.glLinkProgram(program);
+
+		// Shaders are copied into the program, so the originals can go.
+		gl.glDeleteShader(vShader);
+		gl.glDeleteShader(fShader);
+		return program;
+	}
+
+	// Prints a message if the shader failed to compile.
+	private void printShaderLog(GL4 gl, int shader, String name) {
+		int[] status = new int[1];
+		gl.glGetShaderiv(shader, GL4.GL_COMPILE_STATUS, status, 0);
+		if (status[0] == 1) {
+			System.out.println(name + " shader compiled OK");
+		} else {
+			int[] len = new int[1];
+			gl.glGetShaderiv(shader, GL4.GL_INFO_LOG_LENGTH, len, 0);
+			byte[] log = new byte[len[0]];
+			gl.glGetShaderInfoLog(shader, len[0], null, 0, log, 0);
+			System.out.println(name + " shader error: " + new String(log));
+		}
+	}
+
+	// Still just clears the screen; drawing comes in step 3.
+	public void display(GLAutoDrawable drawable) {
+		GL4 gl = (GL4) GLContext.getCurrentGL();
+		gl.glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+		gl.glClear(GL4.GL_COLOR_BUFFER_BIT);
+	}
+
+	public void reshape(GLAutoDrawable drawable, int x, int y, int width, int height) {
+	}
+
+	public void dispose(GLAutoDrawable drawable) {
+	}
+
+	public static void main(String[] args) {
+		new Sierpinski();
+	}
+}
