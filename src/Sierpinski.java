@@ -1,4 +1,6 @@
 import javax.swing.*;
+import java.nio.FloatBuffer;
+import com.jogamp.common.nio.Buffers;
 import com.jogamp.opengl.*;
 import com.jogamp.opengl.awt.GLCanvas;
 
@@ -16,6 +18,10 @@ public class Sierpinski extends JFrame implements GLEventListener {
 	// ID of the compiled shader program (vertex + fragment).
 	private int renderingProgram;
 
+	// OpenGL IDs for the vertex array and the buffer holding the points.
+	private int[] vao = new int[1];
+	private int[] vbo = new int[1];
+
 	public Sierpinski() {
 		setTitle("Sierpinski Gasket");
 		setSize(600, 600);
@@ -27,7 +33,7 @@ public class Sierpinski extends JFrame implements GLEventListener {
 		setVisible(true);
 	}
 
-	// Runs once when OpenGL is ready: build the points and the shaders.
+	// Runs once when OpenGL is ready: build points, shaders, and GPU buffers.
 	public void init(GLAutoDrawable drawable) {
 		GL4 gl = (GL4) GLContext.getCurrentGL();
 
@@ -38,6 +44,24 @@ public class Sierpinski extends JFrame implements GLEventListener {
 		System.out.println("Points generated: " + pointCount);
 
 		renderingProgram = createShaderProgram(gl);
+		setupBuffers(gl);
+	}
+
+	// Copies the points into a GPU buffer and tells OpenGL how to read them.
+	private void setupBuffers(GL4 gl) {
+		// A VAO remembers how the buffer data is laid out.
+		gl.glGenVertexArrays(1, vao, 0);
+		gl.glBindVertexArray(vao[0]);
+
+		// A VBO holds the point data on the GPU.
+		gl.glGenBuffers(1, vbo, 0);
+		gl.glBindBuffer(GL4.GL_ARRAY_BUFFER, vbo[0]);
+		FloatBuffer buf = Buffers.newDirectFloatBuffer(points, 0, pointCount * 2);
+		gl.glBufferData(GL4.GL_ARRAY_BUFFER, buf.limit() * 4L, buf, GL4.GL_STATIC_DRAW);
+
+		// Attribute 0 (the vertex shader's position) reads 2 floats per point.
+		gl.glVertexAttribPointer(0, 2, GL4.GL_FLOAT, false, 0, 0);
+		gl.glEnableVertexAttribArray(0);
 	}
 
 	// Splits a triangle into three smaller corner triangles, skipping the middle hole.
@@ -66,7 +90,7 @@ public class Sierpinski extends JFrame implements GLEventListener {
 			"#version 410\n",
 			"layout (location = 0) in vec2 position;\n",
 			"void main(void)\n",
-			"{ gl_Position = vec4(position, 0.0, 1.0); }\n"
+			"{ gl_Position = vec4(position, 0.0, 1.0); gl_PointSize = 2.0; }\n"
 		};
 		// Fragment shader: outputs one solid color for every point.
 		String[] fShaderSource = {
@@ -112,11 +136,18 @@ public class Sierpinski extends JFrame implements GLEventListener {
 		}
 	}
 
-	// Still just clears the screen; drawing comes in step 3.
+	// Runs every frame: clear the screen, then draw all points.
 	public void display(GLAutoDrawable drawable) {
 		GL4 gl = (GL4) GLContext.getCurrentGL();
 		gl.glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
 		gl.glClear(GL4.GL_COLOR_BUFFER_BIT);
+
+		// Allow the vertex shader to set the point size.
+		gl.glEnable(GL4.GL_PROGRAM_POINT_SIZE);
+		gl.glUseProgram(renderingProgram);
+		gl.glBindVertexArray(vao[0]);
+		// Draw every point as a dot.
+		gl.glDrawArrays(GL4.GL_POINTS, 0, pointCount);
 	}
 
 	public void reshape(GLAutoDrawable drawable, int x, int y, int width, int height) {
