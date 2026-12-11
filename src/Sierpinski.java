@@ -26,6 +26,7 @@ public class Sierpinski extends JFrame implements GLEventListener {
 		setTitle("Sierpinski Gasket");
 		setSize(600, 600);
 		setLocation(200, 200);
+		// Ask for a GL4 profile so the #version 410 shaders are supported.
 		GLCapabilities caps = new GLCapabilities(GLProfile.get(GLProfile.GL4));
 		myCanvas = new GLCanvas(caps);
 		myCanvas.addGLEventListener(this);
@@ -84,22 +85,26 @@ public class Sierpinski extends JFrame implements GLEventListener {
 		subdivide(acx, acy, bcx, bcy, cx, cy, depth - 1);
 	}
 
+	// Reads a shader file and returns its lines.
+	private String[] readShaderSource(String filename) {
+		try {
+			java.util.List<String> lines = java.nio.file.Files.readAllLines(java.nio.file.Paths.get(filename));
+			String[] source = new String[lines.size()];
+			for (int i = 0; i < source.length; i++) {
+				source[i] = lines.get(i) + "\n";
+			}
+			return source;
+		} catch (java.io.IOException e) {
+			System.out.println("Could not read shader file: " + filename);
+			return new String[0];
+		}
+	}
+
 	// Compiles both shaders and links them into one program.
 	private int createShaderProgram(GL4 gl) {
-		// Vertex shader: passes each point's position straight through.
-		String[] vShaderSource = {
-			"#version 410\n",
-			"layout (location = 0) in vec2 position;\n",
-			"void main(void)\n",
-			"{ gl_Position = vec4(position, 0.0, 1.0); gl_PointSize = 2.0; }\n"
-		};
-		// Fragment shader: outputs one solid color for every point.
-		String[] fShaderSource = {
-			"#version 410\n",
-			"out vec4 color;\n",
-			"void main(void)\n",
-			"{ color = vec4(0.2, 0.9, 0.4, 1.0); }\n"
-		};
+		// Vertex shader passes positions through; fragment shader outputs one color.
+		String[] vShaderSource = readShaderSource("shaders/vertShader.glsl");
+		String[] fShaderSource = readShaderSource("shaders/fragShader.glsl");
 
 		int vShader = gl.glCreateShader(GL4.GL_VERTEX_SHADER);
 		gl.glShaderSource(vShader, vShaderSource.length, vShaderSource, null, 0);
