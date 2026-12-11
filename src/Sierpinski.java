@@ -26,7 +26,8 @@ public class Sierpinski extends JFrame implements GLEventListener {
 		setTitle("Sierpinski Gasket");
 		setSize(600, 600);
 		setLocation(200, 200);
-		myCanvas = new GLCanvas();
+		GLCapabilities caps = new GLCapabilities(GLProfile.get(GLProfile.GL4));
+		myCanvas = new GLCanvas(caps);
 		myCanvas.addGLEventListener(this);
 		this.add(myCanvas);
 		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);

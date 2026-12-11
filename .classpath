@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<classpath>
+	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER"/>
+	<classpathentry kind="src" path="src"/>
+	<classpathentry kind="lib" path="lib/javagaming/jogl/gluegen-rt-natives-macosx-universal.jar"/>
+	<classpathentry kind="lib" path="lib/javagaming/jogl/gluegen-rt.jar"/>
+	<classpathentry kind="lib" path="lib/javagaming/jogl/jogl-all-natives-macosx-universal.jar"/>
+	<classpathentry kind="lib" path="lib/javagaming/jogl/jogl-all.jar"/>
+	<classpathentry kind="lib" path="lib/javagaming/joml/joml-1.10.9.jar"/>
+	<classpathentry kind="output" path="bin"/>
+</classpath>
